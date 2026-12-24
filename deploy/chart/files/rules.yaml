@@ -1,0 +1,62 @@
+# SLO: 99% of /quote requests succeed over 30 days.
+# Burn rate 14.4 spends 2% of the monthly budget in 1 hour; 6 spends 5% in 6 hours.
+# Each alert needs a long AND a short window: the long one ignores blips, the
+# short one clears the alert soon after recovery.
+groups:
+  - name: quote-api-sli
+    interval: 15s
+    rules:
+      - record: quote:error_ratio:rate5m
+        expr: |
+          (sum(rate(http_requests_total{route="/quote",status=~"5.."}[5m])) or vector(0))
+          / (sum(rate(http_requests_total{route="/quote"}[5m])) > 0)
+      - record: quote:error_ratio:rate30m
+        expr: |
+          (sum(rate(http_requests_total{route="/quote",status=~"5.."}[30m])) or vector(0))
+          / (sum(rate(http_requests_total{route="/quote"}[30m])) > 0)
+      - record: quote:error_ratio:rate1h
+        expr: |
+          (sum(rate(http_requests_total{route="/quote",status=~"5.."}[1h])) or vector(0))
+          / (sum(rate(http_requests_total{route="/quote"}[1h])) > 0)
+      - record: quote:error_ratio:rate6h
+        expr: |
+          (sum(rate(http_requests_total{route="/quote",status=~"5.."}[6h])) or vector(0))
+          / (sum(rate(http_requests_total{route="/quote"}[6h])) > 0)
+      - record: quote:latency_p95:rate5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{route="/quote"}[5m])))
+  - name: quote-api-alerts
+    rules:
+      - alert: QuoteErrorBudgetFastBurn
+        expr: quote:error_ratio:rate5m > 14.4 * 0.01 and quote:error_ratio:rate1h > 14.4 * 0.01
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of quotes are failing"
+          runbook: docs/runbooks/error-budget-burn.md
+      - alert: QuoteErrorBudgetSlowBurn
+        expr: quote:error_ratio:rate30m > 6 * 0.01 and quote:error_ratio:rate6h > 6 * 0.01
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of quotes are failing"
+          runbook: docs/runbooks/error-budget-burn.md
+      - alert: QuoteLatencyHigh
+        expr: quote:latency_p95:rate5m > 0.5
+        for: 2m
+        labels: { severity: ticket }
+        annotations:
+          summary: "p95 latency is {{ $value | humanizeDuration }}"
+          runbook: docs/runbooks/high-latency.md
+      - alert: QuoteNoHealthyReplicas
+        expr: absent(up{service="quote-api"} == 1)
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "Prometheus cannot reach any quote-api replica"
+          runbook: docs/runbooks/no-healthy-replicas.md
+      - alert: QuoteRestartLoop
+        expr: sum(increase(kube_pod_container_status_restarts_total{container="api",pod=~"quote-api-.*"}[15m])) > 3
+        labels: { severity: ticket }
+        annotations:
+          summary: "quote-api keeps restarting: self-healing is hiding a real fault"
+          runbook: docs/runbooks/restart-loop.md
