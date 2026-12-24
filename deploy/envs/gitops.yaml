@@ -1,7 +1,7 @@
 # Watched by Argo CD. CI rewrites image.repository and image.tag after each build.
 image:
   repository: ghcr.io/boggiti05-rgb/quote-api
-  tag: 9a783be0abce040af6e9a8b41b798dfd3efc35ad
+  tag: a8c27445721b94b1b0582557c2766fcee0a68e18
 chaos:
   enabled: true
 loadGenerator:
