@@ -1,0 +1,24 @@
+suite: safety and resilience defaults
+tests:
+  - it: ships with fault injection off
+    template: templates/deployment.yaml
+    asserts:
+      - equal: { path: "spec.template.spec.containers[0].env[0].value", value: "false" }
+  - it: leaves the replica count to the autoscaler
+    template: templates/deployment.yaml
+    asserts:
+      - notExists: { path: spec.replicas }
+  - it: never runs as root or with a writable root filesystem
+    template: templates/deployment.yaml
+    asserts:
+      - equal: { path: spec.template.spec.securityContext.runAsNonRoot, value: true }
+      - equal: { path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true }
+  - it: allows no outbound traffic
+    template: templates/networkpolicy.yaml
+    asserts:
+      - equal: { path: spec.egress, value: [] }
+  - it: renders no monitoring objects when monitoring is off
+    template: templates/monitoring.yaml
+    set: { monitoring.enabled: false }
+    asserts:
+      - hasDocuments: { count: 0 }
