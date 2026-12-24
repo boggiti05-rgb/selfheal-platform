@@ -20,9 +20,24 @@ It runs on a laptop with one command and costs nothing.
 The last row is why the platform has alerts. A replica can return nothing but errors and look
 perfectly healthy to Kubernetes, so an error-budget alert pages a person with a runbook.
 
-CI builds a fresh cluster and runs the first three faults plus `errors` on every push. The run
-fails if the service does not recover. Measured times are in each run's summary, and `make chaos`
-adds yours to [docs/results.md](docs/results.md).
+## Measured results
+
+From the [first CI run](https://github.com/boggiti05-rgb/selfheal-platform/actions/runs/51682138901),
+with a client sending about 10 requests per second to three replicas:
+
+| Fault | Recovery | Requests lost |
+|---|---|---|
+| crash | 2 s | 1 |
+| hang | 22 s | 3 |
+| unready | 21 s (a 20 s fault) | 0 |
+| errors | 35 s, only because the script deleted the pod after 30 s | 100 |
+
+The worst fault was the quiet one: a replica returning errors lost over 30 times more requests than
+one that hung completely.
+
+CI repeats this on a fresh cluster for every push and fails if the service does not recover. Drift
+needs Argo CD, so it runs locally with `make drift`. `make chaos` adds your own numbers to
+[docs/results.md](docs/results.md).
 
 ## Architecture
 
