@@ -1,0 +1,62 @@
+rule_files: [../../deploy/chart/files/rules.yaml]
+evaluation_interval: 15s
+tests:
+  - name: 33% errors pages, and names the runbook
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{route="/quote",status="200",pod="a"}'
+        values: "0+20x240"
+      - series: 'http_requests_total{route="/quote",status="500",pod="b"}'
+        values: "0+10x240"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: QuoteErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "33.33% of quotes are failing"
+              runbook: docs/runbooks/error-budget-burn.md
+
+  - name: 1% errors is inside budget and stays quiet
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{route="/quote",status="200"}'
+        values: "0+99x240"
+      - series: 'http_requests_total{route="/quote",status="500"}'
+        values: "0+1x240"
+    alert_rule_test:
+      - { eval_time: 30m, alertname: QuoteErrorBudgetFastBurn, exp_alerts: [] }
+      - { eval_time: 30m, alertname: QuoteErrorBudgetSlowBurn, exp_alerts: [] }
+
+  - name: a short burst after a healthy hour does not page
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{route="/quote",status="200"}'
+        values: "0+100x240 24000+50x8 24500+100x40"
+      - series: 'http_requests_total{route="/quote",status="500"}'
+        values: "0+0x240 0+50x8 450+0x40"
+    alert_rule_test:
+      - { eval_time: 62m, alertname: QuoteErrorBudgetFastBurn, exp_alerts: [] }
+
+  - name: no traffic is not an error-budget problem
+    interval: 15s
+    input_series:
+      - series: 'up{service="quote-api"}'
+        values: "1x60"
+    alert_rule_test:
+      - { eval_time: 10m, alertname: QuoteErrorBudgetFastBurn, exp_alerts: [] }
+      - { eval_time: 10m, alertname: QuoteNoHealthyReplicas, exp_alerts: [] }
+
+  - name: every replica down pages
+    interval: 15s
+    input_series:
+      - series: 'up{service="quote-api",pod="a"}'
+        values: "1x20 0x40"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: QuoteNoHealthyReplicas
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "Prometheus cannot reach any quote-api replica"
+              runbook: docs/runbooks/no-healthy-replicas.md
