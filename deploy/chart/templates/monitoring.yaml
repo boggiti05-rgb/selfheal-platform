@@ -1,0 +1,31 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: quote-api
+  labels: {{- include "quote.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "quote.selector" . | nindent 6 }}
+  endpoints:
+    - { port: http, path: /metrics, interval: 5s }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: quote-api
+  labels: {{- include "quote.labels" . | nindent 4 }}
+spec:
+{{ .Files.Get "files/rules.yaml" | indent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: quote-api-dashboard
+  labels:
+    {{- include "quote.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  quote-api.json: |-
+{{ .Files.Get "files/dashboard.json" | indent 4 }}
+{{- end }}

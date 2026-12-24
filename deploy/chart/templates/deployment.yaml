@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quote-api
+  labels: {{- include "quote.labels" . | nindent 4 }}
+spec:
+  # No replicas field: the autoscaler owns it. Setting it here would make
+  # Argo CD and the HPA fight over the value.
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: {{- include "quote.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "quote.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {{- include "quote.podSecurityContext" . | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "quote.selector" . | nindent 14 }}
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: CHAOS_ENABLED
+              value: {{ .Values.chaos.enabled | quote }}
+          ports:
+            - { name: http, containerPort: 8000 }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 1
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+            # A hung process ignores SIGTERM, so do not wait the full grace period.
+            terminationGracePeriodSeconds: 5
+          # Stricter than liveness: leave the load balancer first, restart second.
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              sleep: { seconds: 3 } # let endpoints update before the server stops
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {{- include "quote.securityContext" . | nindent 12 }}
