@@ -1,0 +1,3 @@
+# Used by `make up`: image built on this machine and loaded into kind.
+chaos: { enabled: true }
+loadGenerator: { enabled: true }

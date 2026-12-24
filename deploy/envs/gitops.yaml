@@ -1,0 +1,8 @@
+# Watched by Argo CD. CI rewrites image.repository and image.tag after each build.
+image:
+  repository: ghcr.io/set-by-ci/quote-api
+  tag: set-by-ci
+chaos:
+  enabled: true
+loadGenerator:
+  enabled: true

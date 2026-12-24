@@ -1,0 +1,17 @@
+# kube-prometheus-stack, trimmed for a laptop.
+prometheus:
+  prometheusSpec:
+    retention: 12h
+    # Pick up rules and monitors from every namespace, not just this release.
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+grafana:
+  sidecar:
+    dashboards: { searchNamespace: ALL }
+# kind binds these to localhost inside the node, so they would always show as down.
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeProxy: { enabled: false }
