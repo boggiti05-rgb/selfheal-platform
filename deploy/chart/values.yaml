@@ -1,0 +1,25 @@
+image:
+  repository: quote-api
+  tag: local
+  pullPolicy: IfNotPresent
+
+# Fault injection routes. Off by default; only the demo environments turn it on.
+chaos:
+  enabled: false
+
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 8
+  targetCPUPercent: 70
+
+resources:
+  requests: { cpu: 50m, memory: 96Mi }
+  limits: { memory: 192Mi } # no CPU limit: throttling would look like an app latency problem
+
+monitoring:
+  enabled: true
+  namespace: monitoring
+
+loadGenerator:
+  enabled: false
+  requestsPerSecond: 10
